@@ -35,6 +35,7 @@
 #include "../mlv/liblj92/lj92.h"
 #include "../mlv/llrawproc/llrawproc.h"
 #include "../mlv/mcraw/mcraw.h"
+#include "../mlv/video_mlv.h"
 #include "../mlv/macros.h"
 
 #define IFD0_COUNT 41
@@ -1069,6 +1070,48 @@ static int dng_get_frame(mlvObject_t * mlv_data, dngObject_t * dng_data, uint32_
                                 mlv_data->RAWI.yRes,
                                 mlv_data->RAWI.raw_info.bits_per_pixel,
                                 1);
+        }
+    }
+    else if (isMlvCrx(mlv_data))
+    {
+        /* Canon CRX lossless (EOS R ML fork): decode with the clip reader (it takes the file mutex itself) */
+        pthread_mutex_unlock(mlv_data->main_file_mutex + chunk);
+
+        if (getMlvRawFrameUint16(mlv_data, frame_index, dng_data->image_buf_unpacked))
+        {
+#ifndef STDOUT_SILENT
+            printf("Can not decode CRX frame %u from %s\n", frame_index, mlv_data->path);
+#endif
+            return -1;
+        }
+
+        /* "original" output can't pass CRX data through: it means no low level raw processing here */
+        if (dng_data->raw_output_state != UNCOMPRESSED_ORIG && dng_data->raw_output_state != COMPRESSED_ORIG)
+            applyLLRawProcObject(mlv_data, dng_data->image_buf_unpacked, dng_data->image_size_unpacked);
+
+        if (dng_data->raw_output_state == COMPRESSED_RAW || dng_data->raw_output_state == COMPRESSED_ORIG)
+        {
+            ret = dng_compress_image(dng_data->image_buf,
+                                     dng_data->image_buf_unpacked,
+                                     &dng_data->image_size,
+                                     mlv_data->RAWI.xRes,
+                                     mlv_data->RAWI.yRes,
+                                     (llrpHQDualIso(mlv_data)) ? 16 : mlv_data->RAWI.raw_info.bits_per_pixel);
+        }
+        else if (!llrpHQDualIso(mlv_data))
+        {
+            dng_data->image_size = dng_get_image_size(mlv_data, IMG_SIZE_PACKED, frame_index);
+            dng_pack_image_bits(dng_data->image_buf,
+                                dng_data->image_buf_unpacked,
+                                mlv_data->RAWI.xRes,
+                                mlv_data->RAWI.yRes,
+                                mlv_data->RAWI.raw_info.bits_per_pixel,
+                                1);
+        }
+        else
+        {
+            dng_data->image_size = dng_get_image_size(mlv_data, IMG_SIZE_UNPACKED, frame_index);
+            memcpy(dng_data->image_buf, dng_data->image_buf_unpacked, dng_data->image_size);
         }
     }
     else

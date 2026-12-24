@@ -30,6 +30,7 @@
 #define MLV_VIDEO_CLASS_H264            0x04
 
 #define MLV_VIDEO_CLASS_FLAG_MCRAW      0x100
+#define MLV_VIDEO_CLASS_FLAG_CRX        0x1000 /* Canon CRX (CR3 lossless) frames, EOS R ML fork */
 #define MLV_VIDEO_CLASS_FLAG_LZMA       0x80
 #define MLV_VIDEO_CLASS_FLAG_DELTA      0x40
 #define MLV_VIDEO_CLASS_FLAG_LJ92       0x20

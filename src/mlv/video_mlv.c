@@ -30,6 +30,7 @@
 
 /* Lossless decompression */
 #include "liblj92/lj92.h"
+#include "crx/crx_mlv.h"
 
 /* JPEG2000 decompression via OpenJPH */
 #ifdef ENABLE_JPEG2K
@@ -368,7 +369,31 @@ int getMlvRawFrameUint16(mlvObject_t * video, uint64_t frameIndex, uint16_t * un
 
         file_set_pos(file, frame_offset, SEEK_SET);
 
-        if (video->MLVI.videoClass & MLV_VIDEO_CLASS_FLAG_LJ92)
+        if (video->MLVI.videoClass & MLV_VIDEO_CLASS_FLAG_CRX)
+        {
+            /* Canon CRX lossless (EOS R ML fork): the compressed frame can be any size, read it into its own buffer */
+            uint8_t * crx_frame = (uint8_t *)malloc(frame_size + 4);
+            if (!crx_frame || fread(crx_frame, frame_size, 1, file) != 1)
+            {
+                DEBUG( printf("Frame data read error crx\n"); )
+                free(crx_frame);
+                free(raw_frame);
+                pthread_mutex_unlock(video->main_file_mutex + chunk);
+                return 1;
+            }
+
+            pthread_mutex_unlock(video->main_file_mutex + chunk);
+
+            int ret = crx_decode_frame(crx_frame, frame_size, unpackedFrame, width, height, bitdepth);
+            free(crx_frame);
+            if (ret)
+            {
+                DEBUG( printf("CRX decoder: failed with error code (%d)\n", ret); )
+                free(raw_frame);
+                return 1;
+            }
+        }
+        else if (video->MLVI.videoClass & MLV_VIDEO_CLASS_FLAG_LJ92)
         {
             if(fread(raw_frame, frame_size, 1, file) != 1)
             {
@@ -1937,7 +1962,19 @@ int saveMlvAVFrame(mlvObject_t * video, FILE * output_mlv, int export_audio, int
                     free(block_buf);
                     return 1;
                 }
-                if(isMlvCompressed(video))
+                if(isMlvCrx(video))
+                {
+                    if(getMlvRawFrameUint16(video, frame_index, frame_buf_unpacked))
+                    {
+                        sprintf(error_message, "Averaging: could not decode CRX frame %u", frame_index);
+                        DEBUG( printf("\n%s\n", error_message); )
+                        free(frame_buf_unpacked);
+                        free(frame_buf);
+                        free(block_buf);
+                        return 1;
+                    }
+                }
+                else if(isMlvCompressed(video))
                 {
                     int ret = dng_decompress_image(frame_buf_unpacked, (uint16_t*)frame_buf, frame_size, video->RAWI.xRes, video->RAWI.yRes, video->RAWI.raw_info.bits_per_pixel);
                     if(ret != LJ92_ERROR_NONE)

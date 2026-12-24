@@ -183,6 +183,8 @@ SOURCES += \
     ../../src/mlv/mcraw/cJSON.c \
     ../../src/mlv/mcraw/RawData.cpp \
     ../../src/mlv/mcraw/RawData_Legacy.cpp \
+    ../../src/mlv/crx/crx.cpp \
+    ../../src/mlv/crx/crx_mlv.cpp \
     ../../src/processing/processing.c \
     ../../src/processing/raw_processing.c \
     ../../src/processing/filter/filter.c \
@@ -325,6 +327,8 @@ HEADERS += MainWindow.h \
     ../../src/mlv/video_mlv.h \
     ../../src/mlv/mcraw/mcraw.h \
     ../../src/mlv/mcraw/cJSON.h \
+    ../../src/mlv/crx/crx_mlv.h \
+    ../../src/mlv/crx/crx_shim.h \
     ../../src/mlv/liblj92/lj92.h \
     ../../src/mlv/llrawproc/llrawproc_object.h \
     ../../src/mlv/llrawproc/llrawproc.h \
